@@ -1,0 +1,6 @@
+Flask==3.1.1
+gunicorn==23.0.0
+pydub==0.25.1
+SpeechRecognition==3.14.3
+rapidfuzz==3.14.1
+requests==2.32.4
