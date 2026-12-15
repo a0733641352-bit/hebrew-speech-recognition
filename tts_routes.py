@@ -77,7 +77,7 @@ select{background:#0e1726;color:white;margin:8px 0}button{background:#4b82ed;col
 audio{width:100%;margin-top:18px}a{color:#9fc2ff}small{color:#b8c5d8}
 </style><main><h1>אולפן בדיקת קריינות</h1>
 <p>BlueTTS · קריינות בעברית · WAV</p>
-<label>קול גברי</label><br><select id="voice">
+<label>מפתח API (אם הוגדר בשרת)</label><br><input id="apiKey" type="password" placeholder="Bearer API key" style="width:100%;box-sizing:border-box;background:#0e1726;color:white;margin:8px 0"><br><label>קול גברי</label><br><select id="voice">
 <option>adam</option><option>daniel</option><option>david</option><option>jonathan</option>
 <option>ethan</option><option>michael</option><option>ariel</option></select>
 <textarea id="text">שלום, זהו מבחן קריינות בעברית באמצעות BlueTTS.</textarea><p>
@@ -89,7 +89,7 @@ const go=document.getElementById('go'),status=document.getElementById('status');
 go.onclick=async()=>{const text=document.getElementById('text').value,voice=document.getElementById('voice').value;
 if(!text.trim()){status.textContent='יש להזין טקסט';return}
 go.disabled=true;status.textContent='יוצר קריינות… בטעינה הראשונה ייתכן עיכוב';
-try{const r=await fetch('/tts/synthesize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,voice})});
+try{const r=await fetch('/tts/synthesize',{method:'POST',headers:{'Content-Type':'application/json',...(document.getElementById('apiKey').value?{'Authorization':'Bearer '+document.getElementById('apiKey').value}:{})},body:JSON.stringify({text,voice})});
 if(!r.ok){const e=await r.json();throw Error(e.error||'שגיאה ביצירת הקריינות')}
 const blob=await r.blob(),url=URL.createObjectURL(blob),player=document.getElementById('player'),dl=document.getElementById('download');
 player.src=url;dl.href=url;dl.hidden=false;status.textContent='הקריינות מוכנה'}
