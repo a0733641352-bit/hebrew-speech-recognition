@@ -175,23 +175,36 @@ def _api_text(text):
 def _safe_folder(value):
     value = (value or "").strip()
     if not value.startswith("/") or value.endswith("/") or ".." in value or "\\x00" in value:
-        raise ValueError("נתיב תיקייה לא תקין. יש להתחיל ב-/ וללא / בסוף")
+        raise ValueError("נתיב תיקייה לא תקין. יש להשתמש ב-ivr2:/מספר-תיקייה וללא / בסוף")
     return value
 
 def _upload_yemot_tts(token, folder, text_value):
-    # UploadFile uses multipart/form-data. autoNumbering creates a new file
-    # in the destination folder; tts=1 marks it as a TTS item.
+    """Upload one UTF-8 TTS file using Yemot's qqfile + ?done flow."""
+    import uuid
     url = urljoin(YEMOT_API_BASE, "UploadFile")
-    files = {"file": ("transcript.tts", text_value.encode("utf-8"), "text/plain; charset=utf-8")}
-    data = {"token": token, "path": folder, "autoNumbering": "true", "tts": "1"}
-    response = requests.post(url, data=data, files=files, timeout=(8, 45))
-    response.raise_for_status()
+    payload = text_value.encode("utf-8")
+    upload_id = str(uuid.uuid4())
+    filename = "transcript.tts"
+    common = {"token": token, "path": folder, "qquuid": upload_id,
+              "qqfilename": filename, "qqtotalfilesize": str(len(payload)),
+              "qqtotalparts": "1"}
+    files = {"qqfile": (filename, payload, "text/plain; charset=utf-8")}
+    first = requests.post(url, data={**common, "uploader": "yemot-admin"},
+                          files=files, timeout=(8, 45))
+    first.raise_for_status()
+    final = requests.post(url + "?done",
+                          data={**common, "convertAudio": "0",
+                                "autoNumbering": "true", "tts": "1"},
+                          timeout=(8, 45))
+    final.raise_for_status()
     try:
-        result = response.json()
-    except ValueError:
-        raise RuntimeError("ימות המשיח החזירה תשובה שאינה JSON בהעלאת TTS")
+        result = final.json()
+    except ValueError as exc:
+        raise RuntimeError("ימות המשיח החזירה תשובה שאינה JSON בהעלאת TTS") from exc
     if result.get("responseStatus") not in (None, "OK", "ok", 0, "0"):
-        raise RuntimeError(str(result.get("message") or result.get("responseStatus") or "העלאת TTS נכשלה"))
+        raise RuntimeError(str(result.get("message") or "העלאת TTS נכשלה"))
+    if result.get("messageCode") not in (None, 0, "0"):
+        raise RuntimeError(str(result.get("message") or "העלאת TTS נכשלה"))
     return result
 
 @app.post("/yemot")
@@ -209,7 +222,10 @@ def yemot_single_api():
         raw_target_folder = _field("save_to_folder")
         if not raw_target_folder:
             return _api_text("id_list_message=t-לא הוגדרה תיקיית שמירת תמלולים")
-        target_folder = _safe_folder(raw_target_folder)
+        target_folder = raw_target_folder.strip()
+        if not target_folder.startswith("ivr2:/"):
+            target_folder = "ivr2:/" + target_folder.lstrip("/")
+        target_folder = _safe_folder(target_folder)
         transcript = _field("TRANSCRIPT", "transcript")
         action = _field("ACTION", "action")
         phone = _field("ApiPhone", "api_phone")
