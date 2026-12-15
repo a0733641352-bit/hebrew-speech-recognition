@@ -32,7 +32,7 @@ _model_lock = threading.Lock()
 
 def _authorized():
     if not API_KEY:
-        return True
+        return False
     supplied = request.headers.get("Authorization", "")
     return supplied == f"Bearer {API_KEY}"
 
@@ -112,6 +112,8 @@ catch(e){status.textContent=e.message}finally{go.disabled=false}};
 
     @app.post("/tts/synthesize")
     def tts_synthesize():
+        if not API_KEY:
+            return jsonify({"error": "מנהל השירות צריך להגדיר BLUE_TTS_API_KEY לפני הפעלת הקריינות"}), 503
         if not _authorized():
             return jsonify({"error": "נדרש מפתח API תקף"}), 401
         payload = request.get_json(silent=True) or {}
