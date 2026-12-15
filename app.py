@@ -246,13 +246,16 @@ def _save_yemot_session(con, call_id, phone, transcript):
     )
     con.commit()
 
-def _read_prompt(transcript):
-    # Escape control characters that could corrupt the Yemot response protocol.
+def _read_prompt(transcript, action_field="ACTION"):
+    # API responses are ampersand-separated actions; read uses '=' between
+    # its spoken prompt and the input specification (per Yemot API module docs).
     safe = transcript.replace("&", " ו").replace("=", " ").replace("\r", " ").replace("\n", " ")
-    return (
-        "id_list_message=t-הטקסט שזוהה הוא " + safe +
-        "&read=t-לאישור ושמירה הקישו אחת להקלטה מחדש הקישו שתיים לביטול הקישו שלוש=ACTION,,1,1,10,Digits"
+    prompt = "id_list_message=t-הטקסט שזוהה הוא " + safe
+    read = (
+        "read=t-לאישור ושמירה הקישו אחת, להקלטה מחדש הקישו שתיים, "
+        "לביטול הקישו שלוש=" + action_field + ",,1,1,1,No,,,,,,Ok,next"
     )
+    return prompt + "&" + read
 
 @app.post("/yemot")
 def yemot_single_api():
@@ -274,7 +277,7 @@ def yemot_single_api():
         if not call_id:
             call_id = _field("ApiPhone", "api_phone") + "-" + str(int(time.time()))
         token = _field("yemot_token")
-        action = _field("ACTION", "action")
+        action = _field("ACTION_RETRY", "ACTION", "action")
         phone = _field("ApiPhone", "api_phone")
         original_folder_value = _field("save_original_to_folder")
         transcript_folder_value = _field("save_transcripts_to_folder")
@@ -323,7 +326,7 @@ def yemot_single_api():
 
             # Yemot's recording action posts the path under the configured variable
             # name (RECORD_PATH). CCC and rapi are accepted for older configurations.
-            recording_path_value = _field("RECORD_PATH", "record_path", "CCC", "rapi", "NEW_RECORD")
+            recording_path_value = _field("NEW_RECORD", "RECORD_PATH", "record_path", "CCC", "rapi", "stockname")
             if not recording_path_value:
                 if row:
                     return _api_text(_read_prompt(row[0]))
@@ -361,7 +364,7 @@ def yemot_single_api():
             )
 
             _save_yemot_session(con, call_id, phone, recognized[:YEMOT_MAX_TEXT].strip())
-            return _api_text(_read_prompt(recognized[:YEMOT_MAX_TEXT].strip()))
+            return _api_text(_read_prompt(recognized[:YEMOT_MAX_TEXT].strip(), "ACTION_RETRY" if _field("NEW_RECORD") else "ACTION"))
         finally:
             con.close()
     except Exception:
