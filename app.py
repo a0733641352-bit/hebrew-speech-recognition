@@ -163,7 +163,7 @@ def _session_db():
 
 def _field(*names, default=""):
     for name in names:
-        value = request.values.get(name)
+        value = request.form.get(name)
         if value is not None:
             return value.strip()
     return default
@@ -174,7 +174,7 @@ def _api_text(text):
 
 def _safe_folder(value):
     value = (value or "").strip()
-    if not value.startswith("/") or value.endswith("/") or ".." in value or "\\x00" in value:
+    if not value.startswith("ivr2:/") or value.endswith("/") or ".." in value or "\\x00" in value:
         raise ValueError("נתיב תיקייה לא תקין. יש להשתמש ב-ivr2:/מספר-תיקייה וללא / בסוף")
     return value
 
@@ -208,7 +208,6 @@ def _upload_yemot_tts(token, folder, text_value):
     return result
 
 @app.post("/yemot")
-@app.get("/yemot")
 def yemot_single_api():
     """
     Single Yemot API extension state machine.
@@ -217,6 +216,8 @@ def yemot_single_api():
     Follow-up read field: ACTION (1=approve, 2=redo/cancel menu, 3=cancel).
     """
     try:
+        if not request.form:
+            return _api_text("id_list_message=t-נדרשת בקשת POST עם נתוני השלוחה")
         call_id = _field("ApiCallId", "api_call_id")
         token = _field("yemot_token")
         raw_target_folder = _field("save_to_folder")
