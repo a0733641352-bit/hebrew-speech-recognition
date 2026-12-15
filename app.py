@@ -6,12 +6,10 @@ from werkzeug.utils import secure_filename
 from pydub import AudioSegment
 import speech_recognition as sr
 from rapidfuzz import process, fuzz
-from tts_routes import register_tts_blueprint
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"),
                     format="%(asctime)s | %(levelname)s | %(message)s")
 app = Flask(__name__)
-register_tts_blueprint(app)
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024
 app.config["JSON_AS_ASCII"] = False
 KEYWORDS = [x.strip() for x in os.getenv(
