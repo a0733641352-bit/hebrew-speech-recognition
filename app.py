@@ -290,12 +290,21 @@ def yemot_single_api():
             ).fetchone()
 
             if action == "1":
-                if not row:
+                transcript_value = row[0] if row else ""
+                # Recover a draft from Yemot storage if Render's temporary DB was restarted.
+                if not transcript_value and transcript_folder_value:
+                    try:
+                        draft_path = _safe_folder(transcript_folder_value) + "/DRAFT_" + secure_filename(call_id) + ".txt"
+                        draft_bytes, _ = _yemot_download(token, draft_path)
+                        transcript_value = draft_bytes.decode("utf-8-sig").strip()
+                    except Exception:
+                        transcript_value = ""
+                if not transcript_value:
                     return _api_text("id_list_message=t-לא נמצא תמלול לאישור. נא להתחיל מחדש")
                 if not tts_folder_value:
                     return _api_text("id_list_message=t-לא הוגדרה תיקיית קובצי TTS")
                 folder = _safe_folder(tts_folder_value)
-                text_to_save = row[0]
+                text_to_save = transcript_value
                 # Unique filename avoids overwriting earlier approved messages.
                 filename = "TTS_" + secure_filename(call_id) + ".tts"
                 _yemot_upload(token, folder, filename, text_to_save.encode("utf-8"), tts=True)
@@ -306,7 +315,7 @@ def yemot_single_api():
             if action == "2":
                 con.execute("DELETE FROM ivr_sessions WHERE call_id=?", (call_id,))
                 con.commit()
-                return _api_text("id_list_message=t-כדי להקליט מחדש, נא להתחיל הקלטה חדשה בשלוחה")
+                return _api_text("read=t-נא להקליט מחדש לאחר הצליל ולסיום להקיש סולמית=NEW_RECORD,,record,/9,,no,yes")
             if action == "3":
                 con.execute("DELETE FROM ivr_sessions WHERE call_id=?", (call_id,))
                 con.commit()
@@ -314,7 +323,7 @@ def yemot_single_api():
 
             # Yemot's recording action posts the path under the configured variable
             # name (RECORD_PATH). CCC and rapi are accepted for older configurations.
-            recording_path_value = _field("RECORD_PATH", "record_path", "CCC", "rapi")
+            recording_path_value = _field("RECORD_PATH", "record_path", "CCC", "rapi", "NEW_RECORD")
             if not recording_path_value:
                 if row:
                     return _api_text(_read_prompt(row[0]))
@@ -343,7 +352,7 @@ def yemot_single_api():
             safe_id = secure_filename(call_id) or str(int(time.time()))
             ext = os.path.splitext(resolved_source_path)[1] or ".wav"
             _yemot_upload(
-                token, original_folder, "REC_" + safe_id + ext,
+                token, original_folder, "REC_" + safe_id + "_" + str(int(time.time())) + ext,
                 audio_bytes, convert_audio=False
             )
             _yemot_upload(
