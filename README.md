@@ -57,3 +57,22 @@ python app.py
 
 ## שימוש בימות המשיח
 אפשר לקרוא ל-`/upload_audio` עם `file_url` שמצביע לקובץ שמע HTTPS נגיש. יש לוודא שהשרת שמארח את קובץ השמע נמצא ברשימת `AUDIO_URL_ALLOWED_HOSTS`, או להשאיר אותה ריקה ולהסתמך על חסימת כתובות פרטיות. מומלץ להגביל את הגישה לשירות באמצעות שכבת אימות לפני שימוש ציבורי.
+
+
+## Hebrew text-to-speech (BlueTTS BlueV3)
+
+The existing speech-recognition API remains available. This branch also adds a lazy-loaded Hebrew TTS module in the same Flask service.
+
+- Open the browser test page at `/tts`.
+- Check engine status at `/tts/health`.
+- List available voices at `/tts/voices`.
+- Generate a WAV file with `POST /tts/synthesize` and JSON body:
+  `{"text":"שלום, זהו מבחן קריינות בעברית.","voice":"adam"}`.
+- Male voices: `adam`, `daniel`, `david`, `jonathan`, `ethan`, `michael`, `ariel`.
+- Optional protection: set the Render environment variable `BLUE_TTS_API_KEY`; then send `Authorization: Bearer <key>` on synthesis requests.
+
+The model bundle is downloaded from Hugging Face on the first synthesis request and cached in the service's temporary directory. The first request can take considerably longer than later requests. Temporary storage can be cleared when the service restarts or redeploys.
+
+The service uses Python 3.12 and the `blue-onnx` package. The original transcription routes are unchanged.
+
+**Model and voice terms:** review the BlueTTS repository and the model bundle's license/attribution files before redistribution or commercial use. BlueTTS code is MIT-licensed; bundled voice assets and model components may carry separate terms. See https://github.com/maxmelichov/BlueTTS and https://huggingface.co/notmax123/BlueV3-onnx.
