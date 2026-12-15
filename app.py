@@ -206,7 +206,10 @@ def yemot_single_api():
     try:
         call_id = _field("ApiCallId", "api_call_id")
         token = _field("yemot_token")
-        target_folder = _safe_folder(_field("save_to_folder"))
+        raw_target_folder = _field("save_to_folder")
+        if not raw_target_folder:
+            return _api_text("id_list_message=t-לא הוגדרה תיקיית שמירת תמלולים")
+        target_folder = _safe_folder(raw_target_folder)
         transcript = _field("TRANSCRIPT", "transcript")
         action = _field("ACTION", "action")
         phone = _field("ApiPhone", "api_phone")
